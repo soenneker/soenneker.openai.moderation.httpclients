@@ -28,17 +28,20 @@ public sealed class OpenAIModerationHttpClient : IOpenAIModerationHttpClient
     public ValueTask<HttpClient> Get(CancellationToken cancellationToken = default)
     {
         string apiKey = _configuration.GetStringStrict(OpenAIModerationHttpClientDefaults.ApiKeyConfigurationKey);
-        string baseUrl = _configuration.GetString("OpenAI:ClientBaseUrl") ?? OpenAIModerationHttpClientDefaults.BaseUrl;
-        string authHeaderName = _configuration.GetString("OpenAI:AuthHeaderName") ?? "Authorization";
-        string authHeaderTemplate = _configuration.GetString("OpenAI:AuthHeaderValueTemplate") ?? "Bearer {token}";
-
-        return _httpClientCache.Get(_cacheKey, (baseUrl, authHeaderName, authHeaderTemplate, apiKey), static state => new HttpClientOptions
+        return _httpClientCache.Get(_cacheKey, (config: _configuration, apiKey), static state =>
         {
-            BaseAddress = new Uri(state.baseUrl),
-            DefaultRequestHeaders = new Dictionary<string, string>
+            string baseUrl = state.config.GetString("OpenAI:ClientBaseUrl") ?? OpenAIModerationHttpClientDefaults.BaseUrl;
+            string header = state.config.GetString("OpenAI:AuthHeaderName") ?? "Authorization";
+            string? template = state.config.GetString("OpenAI:AuthHeaderValueTemplate");
+
+            return new HttpClientOptions
             {
-                [state.authHeaderName] = state.authHeaderTemplate.Replace("{token}", state.apiKey, StringComparison.Ordinal)
-            }
+                BaseAddress = new Uri(baseUrl),
+                DefaultRequestHeaders = new Dictionary<string, string>(1)
+                {
+                    [header] = template is null ? "Bearer " + state.apiKey : template.Replace("{token}", state.apiKey, StringComparison.Ordinal)
+                }
+            };
         }, cancellationToken);
     }
 
