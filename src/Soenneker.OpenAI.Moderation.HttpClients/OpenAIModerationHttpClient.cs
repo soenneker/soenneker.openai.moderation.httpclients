@@ -15,6 +15,7 @@ namespace Soenneker.OpenAI.Moderation.HttpClients;
 /// <inheritdoc cref="IOpenAIModerationHttpClient" />
 public sealed class OpenAIModerationHttpClient : IOpenAIModerationHttpClient
 {
+    private static readonly Uri _defaultBaseAddress = new(OpenAIModerationHttpClientDefaults.BaseUrl);
     private const string _cacheKey = nameof(OpenAIModerationHttpClient);
     private readonly IHttpClientCache _httpClientCache;
     private readonly IConfiguration _configuration;
@@ -30,13 +31,13 @@ public sealed class OpenAIModerationHttpClient : IOpenAIModerationHttpClient
         string apiKey = _configuration.GetStringStrict(OpenAIModerationHttpClientDefaults.ApiKeyConfigurationKey);
         return _httpClientCache.Get(_cacheKey, (config: _configuration, apiKey), static state =>
         {
-            string baseUrl = state.config.GetString("OpenAI:ClientBaseUrl") ?? OpenAIModerationHttpClientDefaults.BaseUrl;
+            string? baseUrl = state.config.GetString("OpenAI:ClientBaseUrl");
             string header = state.config.GetString("OpenAI:AuthHeaderName") ?? "Authorization";
             string? template = state.config.GetString("OpenAI:AuthHeaderValueTemplate");
 
             return new HttpClientOptions
             {
-                BaseAddress = new Uri(baseUrl),
+                BaseAddress = baseUrl is null ? _defaultBaseAddress : new Uri(baseUrl),
                 DefaultRequestHeaders = new Dictionary<string, string>(1)
                 {
                     [header] = template is null ? "Bearer " + state.apiKey : template.Replace("{token}", state.apiKey, StringComparison.Ordinal)
